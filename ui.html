@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gangstars Bot</title>
+<style>
+  :root {
+    --bg: #0a0a0b; --side: #101011; --panel: #161618; --panel2: #1d1d20;
+    --line: #232326; --text: #ececee; --dim: #9a9aa1; --faint: #6b6b72;
+    --accent: #ffb648; --ok: #5ad48a; --err: #ff6b6b;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  .app { display: flex; height: 100%; }
+
+  /* ---------------- sidebar ---------------- */
+  aside.sidebar {
+    width: 264px; flex: 0 0 264px; background: var(--side); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; padding: 12px 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 6px 8px 12px; font-weight: 600; letter-spacing: -.01em; }
+  .mark { width: 18px; height: 18px; border-radius: 6px; background: linear-gradient(140deg, #ffb648, #ff7a3d); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .new-chat {
+    display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--panel);
+    font-size: 14px;
+  }
+  .new-chat:hover { background: var(--panel2); }
+  .new-chat span.plus { color: var(--dim); font-size: 16px; line-height: 1; }
+  .side-label { font-size: 11px; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; padding: 18px 10px 7px; }
+  .history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .history a {
+    display: block; padding: 8px 10px; border-radius: 8px; color: var(--dim); font-size: 13.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none;
+  }
+  .history a:hover { background: var(--panel); color: var(--text); }
+  .history a.active { background: var(--panel2); color: var(--text); }
+  .side-bottom { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
+  .side-bottom button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 8px; color: var(--dim); font-size: 13.5px; }
+  .side-bottom button:hover { background: var(--panel); color: var(--text); }
+
+  /* ---------------- main ---------------- */
+  section.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  header.topbar { display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-bottom: 1px solid var(--line); }
+  .model-picker {
+    display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 9px;
+    border: 1px solid var(--line); color: var(--dim); font-size: 13px; background: var(--panel);
+  }
+  .model-picker:hover { color: var(--text); }
+  .model-picker b { color: var(--text); font-weight: 500; }
+  .spacer { flex: 1; }
+  .ws { font: 11.5px var(--mono); color: var(--faint); max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thread { flex: 1; overflow-y: auto; }
+  .thread-inner { max-width: 720px; margin: 0 auto; padding: 26px 20px 40px; }
+
+  .empty { padding: 12vh 8px 0; text-align: center; }
+  .empty h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-weight: 500; margin: 0 0 10px; }
+  .empty p { color: var(--dim); margin: 0; font-size: 15px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; }
+  .chips button { border: 1px solid var(--line); background: var(--panel); color: var(--dim); padding: 7px 12px; border-radius: 999px; font-size: 13px; }
+  .chips button:hover { color: var(--text); background: var(--panel2); }
+
+  .turn { margin-bottom: 22px; }
+  .turn.user { display: flex; justify-content: flex-end; }
+  .turn.user .bubble { background: var(--panel2); border-radius: 18px; padding: 10px 15px; max-width: 82%; }
+  .turn.bot .body { color: var(--text); }
+  .body p { margin: 0 0 11px; }
+  .body p:last-child { margin-bottom: 0; }
+  .body pre { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow-x: auto; font: 13px/1.55 var(--mono); margin: 11px 0; }
+  .body code { font: 13px var(--mono); background: var(--panel); padding: 1.5px 5px; border-radius: 5px; }
+  .body pre code { background: none; padding: 0; }
+  .body a { color: #8fb8ff; }
+
+  .tool { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin: 9px 0; overflow: hidden; }
+  .tool-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; cursor: pointer; font: 12.5px var(--mono); color: var(--dim); }
+  .tool-head .chev { color: var(--faint); transition: transform .15s; }
+  .tool.open .tool-head .chev { transform: rotate(90deg); }
+  .tool-head b { color: var(--text); font-weight: 500; }
+  .tool-head .args { color: var(--faint); min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tool-head .status { margin-left: auto; font-size: 11px; }
+  .tool-head .status.run { color: var(--accent); }
+  .tool-head .status.ok { color: var(--ok); }
+  .tool-head .status.err { color: var(--err); }
+  .tool pre { margin: 0; padding: 11px 13px; border-top: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; color: #b6b6bd; font: 12.5px/1.55 var(--mono); max-height: 300px; overflow: auto; display: none; }
+  .tool.open pre { display: block; }
+
+  .composer-wrap { padding: 8px 20px 16px; }
+  .composer { max-width: 720px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 26px; padding: 8px 8px 8px 16px; }
+  .composer:focus-within { border-color: #3a3a40; }
+  textarea { flex: 1; resize: none; background: none; border: 0; color: var(--text); font: 15px/1.5 var(--sans); padding: 8px 0; max-height: 180px; min-height: 24px; }
+  textarea:focus { outline: none; }
+  textarea::placeholder { color: var(--faint); }
+  .send { width: 34px; height: 34px; border-radius: 50%; background: #ececee; color: #111; display: grid; place-items: center; font-size: 16px; flex: 0 0 34px; }
+  .send:hover { background: #fff; }
+  .send.stop { background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-size: 12px; }
+  .fine { max-width: 720px; margin: 8px auto 0; text-align: center; font: 11px var(--mono); color: var(--faint); }
+
+  /* ---------------- settings ---------------- */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 30; }
+  .modal.open { display: flex; }
+  .sheet { width: 100%; max-width: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; max-height: 90vh; overflow-y: auto; }
+  .sheet h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+  .sheet .sub { color: var(--dim); font-size: 13px; margin-bottom: 16px; }
+  label { display: block; font-size: 11.5px; color: var(--faint); margin: 13px 0 5px; font-family: var(--mono); }
+  input, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; font: 13.5px var(--mono); }
+  input:focus, select:focus { outline: none; border-color: #3a3a40; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .presets button { font-size: 12px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); }
+  .presets button:hover { color: var(--text); }
+  .row { display: flex; align-items: center; gap: 9px; margin-top: 16px; font-size: 14px; color: var(--dim); }
+  .actions { display: flex; gap: 9px; margin-top: 20px; justify-content: flex-end; }
+  .btn { padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line); font-size: 14px; color: var(--text); }
+  .btn.primary { background: #ececee; color: #111; border-color: #ececee; font-weight: 600; }
+  .err-text { color: var(--err); font-size: 13px; margin-top: 10px; }
+  .hint { font: 11px var(--mono); color: var(--faint); margin-top: 6px; }
+
+  .menubtn { display: none; }
+  @media (max-width: 760px) {
+    aside.sidebar { position: fixed; z-index: 20; height: 100%; transform: translateX(-100%); transition: transform .18s; }
+    aside.sidebar.open { transform: none; }
+    .menubtn { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); color: var(--dim); }
+    .ws { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="mark"></span> Gangstars Bot</div>
+    <button class="new-chat" id="newChat"><span class="plus">+</span> New chat</button>
+    <div class="side-label">Chats</div>
+    <nav class="history" id="history"></nav>
+    <div class="side-bottom">
+      <button id="settingsBtn">Settings</button>
+    </div>
+  </aside>
+
+  <section class="main">
+    <header class="topbar">
+      <button class="menubtn" id="menuBtn">☰</button>
+      <button class="model-picker" id="modelBtn"><span id="modelName">loading…</span> ▾</button>
+      <div class="spacer"></div>
+      <div class="ws" id="wsHint"></div>
+    </header>
+
+    <main class="thread" id="thread">
+      <div class="thread-inner" id="threadInner">
+        <div class="empty" id="empty">
+          <h1>Aaj kya karna hai?</h1>
+          <p>Files, shell aur web — sab tumhare computer pe.</p>
+          <div class="chips">
+            <button data-tip="list_dir se dekho workspace me kya hai, phir batao">Workspace me kya hai?</button>
+            <button data-tip="Ek file notes.md banao jisme aaj ka plan likho">Ek notes.md banao</button>
+            <button data-tip="https://example.com padho aur 5 line me summary do">Ek page padho aur summary do</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Kuch bhi poocho…"></textarea>
+        <button class="send" id="send" type="submit" aria-label="Send">↑</button>
+      </form>
+      <div class="fine" id="fine">Enter = send · Shift+Enter = new line</div>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h2>Settings</h2>
+    <div class="sub">Key sirf tumhari machine pe config.json me rehti hai. Koi cloud nahi.</div>
+
+    <label for="provider">Provider</label>
+    <select id="provider">
+      <option value="openai">OpenAI-compatible (OpenRouter, Groq, NVIDIA NIM, Ollama, LM Studio)</option>
+      <option value="anthropic">Anthropic (Claude API)</option>
+      <option value="gemini">Google Gemini API</option>
+      <option value="cli">Local CLI (Claude Code, Codex CLI...)</option>
+    </select>
+
+    <div id="httpFields">
+      <label for="baseUrl">Base URL</label>
+      <input id="baseUrl" spellcheck="false" placeholder="https://api.groq.com/openai/v1">
+      <div class="presets">
+        <button type="button" data-preset="groq">Groq</button>
+        <button type="button" data-preset="openrouter">OpenRouter</button>
+        <button type="button" data-preset="nvidia">NVIDIA NIM</button>
+        <button type="button" data-preset="gemini">Gemini</button>
+        <button type="button" data-preset="anthropic">Anthropic</button>
+        <button type="button" data-preset="ollama">Ollama (local)</button>
+      </div>
+      <label for="model">Model</label>
+      <input id="model" spellcheck="false" placeholder="llama-3.3-70b-versatile">
+      <label for="apiKey">API key</label>
+      <input id="apiKey" type="password" spellcheck="false" placeholder="paste your key">
+      <div class="hint" id="keyHint"></div>
+    </div>
+
+    <div id="cliFields" style="display:none">
+      <label for="cliCommand">CLI command ({prompt} ki jagah message jayega)</label>
+      <input id="cliCommand" spellcheck="false" placeholder="claude -p {prompt}">
+      <div class="hint">Jo CLI pehle se installed aur logged-in hai wahi chalega. Codex: codex exec {prompt}</div>
+    </div>
+
+    <div class="row"><input type="checkbox" id="allowShell" style="width:auto"><label for="allowShell" style="margin:0">Shell commands allow karo (run_shell)</label></div>
+
+    <div class="err-text" id="settingsErr"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="closeSettings">Cancel</button>
+      <button type="button" class="btn primary" id="saveSettings">Save</button>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const threadInner = $('threadInner'), thread = $('thread'), empty = $('empty');
+const input = $('input'), sendBtn = $('send');
+let busy = false, controller = null;
+
+const PRESETS = {
+  groq:       { provider: 'openai',    baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
+  openrouter: { provider: 'openai',    baseUrl: 'https://openrouter.ai/api/v1',   model: 'meta-llama/llama-3.3-70b-instruct:free' },
+  nvidia:     { provider: 'openai',    baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'meta/llama-3.3-70b-instruct' },
+  gemini:     { provider: 'gemini',    baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' },
+  anthropic:  { provider: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5' },
+  ollama:     { provider: 'openai',    baseUrl: 'http://localhost:11434/v1',     model: 'llama3.1' },
+};
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function md(src) {
+  const parts = String(src || '').split('```');
+  let out = '';
+  parts.forEach((part, i) => {
+    if (i % 2 === 1) {
+      const nl = part.indexOf('\n');
+      const code = nl >= 0 ? part.slice(nl + 1) : part;
+      out += `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`;
+      return;
+    }
+    let t = esc(part);
+    t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+    t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    t = t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    t = t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+    out += t.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+  });
+  return out;
+}
+
+const scrollDown = () => { thread.scrollTop = thread.scrollHeight; };
+
+function addTurn(role) {
+  if (empty && empty.parentNode) empty.remove();
+  const turn = document.createElement('div');
+  turn.className = `turn ${role}`;
+  if (role === 'user') {
+    turn.innerHTML = '<div class="bubble"></div>';
+    threadInner.appendChild(turn);
+    scrollDown();
+    return turn.querySelector('.bubble');
+  }
+  turn.innerHTML = '<div class="body"></div>';
+  threadInner.appendChild(turn);
+  scrollDown();
+  return turn.querySelector('.body');
+}
+
+function toolCard(body, name, args) {
+  const card = document.createElement('div');
+  card.className = 'tool';
+  const argText = Object.entries(args || {})
+    .map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`)
+    .join('  ');
+  card.innerHTML = `
+    <div class="tool-head"><span class="chev">›</span><b>${esc(name)}</b><span class="args"></span><span class="status run">running</span></div>
+    <pre></pre>`;
+  card.querySelector('.args').textContent = argText;
+  card.querySelector('.tool-head').onclick = () => card.classList.toggle('open');
+  body.appendChild(card);
+  scrollDown();
+  return card;
+}
+
+function setToolDone(card, result) {
+  if (!card) return;
+  const status = card.querySelector('.status');
+  const text = String(result ?? '');
+  const bad = /^(Error:|Refused:|exit [1-9])/.test(text.trim());
+  status.textContent = bad ? 'error' : 'done';
+  status.className = `status ${bad ? 'err' : 'ok'}`;
+  card.querySelector('pre').textContent = text;
+  scrollDown();
+}
+
+async function send(text) {
+  if (busy) return;
+  const message = (text || input.value).trim();
+  if (!message) return;
+
+  busy = true;
+  controller = new AbortController();
+  sendBtn.textContent = '■';
+  sendBtn.classList.add('stop');
+  input.value = '';
+  input.style.height = 'auto';
+  addTurn('user').innerHTML = md(message);
+
+  const body = addTurn('bot');
+  let buffer = '';
+  const cards = {};
+
+  const handle = (ev) => {
+    if (ev.type === 'text') {
+      buffer += ev.delta;
+      body.innerHTML = md(buffer);
+      scrollDown();
+    } else if (ev.type === 'tool_start') {
+      cards[ev.id] = toolCard(body, ev.name, ev.args);
+    } else if (ev.type === 'tool_end') {
+      setToolDone(cards[ev.id], ev.result);
+    } else if (ev.type === 'error') {
+      buffer += `${buffer ? '\n\n' : ''}**Error:** ${ev.message}`;
+      body.innerHTML = md(buffer);
+    }
+  };
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+      signal: controller.signal,
+    });
+    if (!res.ok || !res.body) {
+      const t = await res.text().catch(() => '');
+      handle({ type: 'error', message: t || `HTTP ${res.status}` });
+    } else {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() ?? '';
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if (!data) continue;
+          let ev;
+          try { ev = JSON.parse(data); } catch { continue; }
+          handle(ev);
+        }
+      }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') handle({ type: 'error', message: err.message });
+  } finally {
+    busy = false;
+    controller = null;
+    sendBtn.textContent = '↑';
+    sendBtn.classList.remove('stop');
+    if (!buffer) body.innerHTML = '<p style="color:var(--dim)">(no reply)</p>';
+    refreshHistory();
+  }
+}
+
+// ---------------------------------------------------------------- sessions
+
+async function refreshHistory() {
+  try {
+    const res = await fetch('/api/sessions');
+    const data = await res.json();
+    const nav = $('history');
+    nav.innerHTML = '';
+    for (const s of data.sessions) {
+      const a = document.createElement('a');
+      a.href = '#';
+      a.textContent = s.title || 'New chat';
+      if (s.id === data.current) a.classList.add('active');
+      a.onclick = async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        await fetch('/api/sessions/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: s.id }),
+        });
+        await loadHistory();
+        refreshHistory();
+        $('sidebar').classList.remove('open');
+      };
+      nav.appendChild(a);
+    }
+  } catch { /* sidebar stays empty */ }
+}
+
+async function loadHistory() {
+  threadInner.innerHTML = '';
+  const res = await fetch('/api/history');
+  const data = await res.json();
+  const cards = {};
+  for (const m of data.messages || []) {
+    if (m.role === 'user') {
+      addTurn('user').innerHTML = md(m.content);
+    } else if (m.role === 'assistant') {
+      if (!m.content && !(m.tool_calls || []).length) continue;
+      const body = addTurn('bot');
+      if (m.content) body.innerHTML = md(m.content);
+      for (const tc of m.tool_calls || []) {
+        let args = {};
+        try { args = JSON.parse(tc.function.arguments || '{}'); } catch { /* empty */ }
+        cards[tc.id] = toolCard(body, tc.function.name, args);
+      }
+    } else if (m.role === 'tool' && cards[m.tool_call_id]) {
+      setToolDone(cards[m.tool_call_id], m.content);
+    }
+  }
+  if (!threadInner.children.length) {
+    threadInner.appendChild(empty);
+    empty.style.display = '';
+  }
+}
+
+// ---------------------------------------------------------------- settings
+
+async function loadConfig() {
+  const res = await fetch('/api/config');
+  const cfg = await res.json();
+  $('provider').value = cfg.provider || 'openai';
+  $('baseUrl').value = cfg.baseUrl || '';
+  $('model').value = cfg.model || '';
+  $('cliCommand').value = cfg.cliCommand || '';
+  $('allowShell').checked = Boolean(cfg.allowShell);
+  $('keyHint').textContent = cfg.hasKey ? `Saved key: ${cfg.keyHint}` : 'No key saved yet.';
+  $('modelName').textContent = cfg.model || 'no model';
+  $('wsHint').textContent = cfg.workspace;
+  toggleFields();
+  return cfg;
+}
+
+function toggleFields() {
+  const isCli = $('provider').value === 'cli';
+  $('httpFields').style.display = isCli ? 'none' : 'block';
+  $('cliFields').style.display = isCli ? 'block' : 'none';
+}
+
+$('provider').addEventListener('change', toggleFields);
+$('modelBtn').onclick = () => { $('settingsErr').textContent = ''; $('modal').classList.add('open'); };
+$('menuBtn').onclick = () => $('sidebar').classList.toggle('open');
+
+document.querySelectorAll('[data-preset]').forEach((btn) => {
+  btn.onclick = () => {
+    const p = PRESETS[btn.dataset.preset];
+    if (!p) return;
+    $('provider').value = p.provider;
+    $('baseUrl').value = p.baseUrl;
+    $('model').value = p.model;
+    toggleFields();
+  };
+});
+
+$('settingsBtn').onclick = () => { $('settingsErr').textContent = ''; $('modal').classList.add('open'); };
+$('closeSettings').onclick = () => $('modal').classList.remove('open');
+
+$('saveSettings').onclick = async () => {
+  const payload = {
+    provider: $('provider').value,
+    baseUrl: $('baseUrl').value.trim(),
+    model: $('model').value.trim(),
+    cliCommand: $('cliCommand').value.trim(),
+    allowShell: $('allowShell').checked,
+  };
+  const key = $('apiKey').value.trim();
+  if (key) payload.apiKey = key;
+  try {
+    const res = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    $('apiKey').value = '';
+    $('modal').classList.remove('open');
+    await loadConfig();
+  } catch (err) {
+    $('settingsErr').textContent = err.message;
+  }
+};
+
+$('newChat').onclick = async () => {
+  if (busy) return;
+  await fetch('/api/sessions/new', { method: 'POST' });
+  await loadHistory();
+  refreshHistory();
+  $('sidebar').classList.remove('open');
+  input.focus();
+};
+
+document.querySelectorAll('[data-tip]').forEach((btn) => {
+  btn.onclick = () => { input.value = btn.dataset.tip; input.focus(); };
+});
+
+$('composer').onsubmit = (e) => {
+  e.preventDefault();
+  if (busy) { if (controller) controller.abort(); return; }
+  send();
+};
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!busy) send();
+  }
+});
+
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+});
+
+(async () => {
+  const cfg = await loadConfig();
+  await loadHistory();
+  refreshHistory();
+  if (!cfg.hasKey && cfg.provider !== 'cli') $('modal').classList.add('open');
+})();
+</script>
+</body>
+</html>
