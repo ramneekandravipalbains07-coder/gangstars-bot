@@ -274,10 +274,11 @@
     <h2>Kya nahi karta.</h2>
     <p class="sub">Ye list chhoti rakhne ka mann tha, par sach mehnga hota hai.</p>
     <ul class="limits">
-      <li><b>Koi sandbox nahi.</b> Shell aur file tools tumhare user permissions se chalte hain. Jo agent ko de rahe ho, wo tumhare computer pe wahi kar sakta hai jo tum kar sakte ho.</li>
+      <li><b>Koi sandbox nahi.</b> File tools aur (on hone par) shell tumhare user permissions se chalte hain. Jo agent ko de rahe ho, wo tumhare computer pe wahi kar sakta hai jo tum kar sakte ho.</li>
+      <li><b>Shell default me off hai.</b> Do switch on karne padte hain: Settings me shell, aur us bot ke liye bots.json me <code>"allowShell": true</code>. Sirf Coder, Fixer aur Analyst ke paas ye hai.</li>
       <li><b>Key tumhari, kharcha tumhara.</b> Gangstars Bot koi API nahi bechta, koi proxy nahi chalata. Free tier ya local model chuno to bill zero.</li>
       <li><b>Model quality tumhare provider ki.</b> Chhota model tool call galat kar sakta hai. Bot sirf loop chalata hai.</li>
-      <li><b>Sirf localhost.</b> Koi login, koi auth nahi - ise internet pe expose mat karo.</li>
+      <li><b>Sirf localhost.</b> Server <code>127.0.0.1</code> pe bind hota hai. Koi login, koi auth nahi - ise internet pe expose mat karo.</li>
       <li><b>Memory chhoti hai.</b> Chat <code>workspace/.sessions/</code> me JSON files hain. Vector memory, RAG, multi-user - kuch nahi.</li>
       <li><b>Model naam badalte rehte hain.</b> Settings me jo model likha hai wo provider ke aaj ke naam se match karna chahiye.</li>
     </ul>
