@@ -17,6 +17,11 @@ Requires Node 18 or newer. There is nothing to `npm install`.
 
 ## What it does
 
+Thirteen bots ship with it - Coder, Researcher, Writer, Editor, Planner, Trader, Analyst, Scout,
+Designer, Teacher, Fixer, Scheduler, Critic. Each has its own system prompt and tool permissions,
+listed in `bots.json` (edit it to add your own).
+
+
 | | |
 |---|---|
 | **Chat** | Sidebar with your past chats, streaming replies, tool steps shown as collapsible rows. |
@@ -24,6 +29,11 @@ Requires Node 18 or newer. There is nothing to `npm install`.
 | **Shell** | `run_shell` runs bash inside `workspace/`, 60 second timeout, can be turned off in Settings. |
 | **Web** | `fetch_url` fetches a page and converts HTML to readable text. |
 | **History** | Each chat is saved in `workspace/.sessions/`, so a restart doesn't lose it. |
+
+## Setup
+
+Step by step, with screenshots: [GUIDE.md](GUIDE.md) or the live page
+<https://ramneekandravipalbains07-coder.github.io/gangstars-bot/setup.html>.
 
 ## Providers
 
@@ -92,6 +102,9 @@ Chats live in `workspace/.sessions/`. Delete a file there to forget one chat, or
 agent.mjs      the whole backend: HTTP server, providers, tools, agent loop
 ui.html        the chat UI (one file, no build step)
 index.html     the landing page served by GitHub Pages (screenshot inlined)
+setup.html     the setup page with screenshots
+bots.json      the 13 bot definitions: prompt, tools, icon
+GUIDE.md       step by step setup guide
 config.example.json
 ```
 
