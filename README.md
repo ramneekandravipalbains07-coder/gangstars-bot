@@ -76,7 +76,8 @@ GANGSTARS_PROVIDER=openai GANGSTARS_BASE_URL=https://api.groq.com/openai/v1 \
 GANGSTARS_MODEL=llama-3.3-70b-versatile GANGSTARS_API_KEY=xxx PORT=7777 node agent.mjs
 ```
 
-`PORT` changes the port. Default is `7777`.
+`PORT` changes the port (default `7777`). `HOST` changes the bind address (default `127.0.0.1`, local
+only). Only set `HOST` if you understand that there is no auth.
 
 ## Workspace
 
@@ -87,11 +88,15 @@ Chats live in `workspace/.sessions/`. Delete a file there to forget one chat, or
 
 ## Honest limits
 
-- **No sandbox.** The shell tool and the file tools run with your user's permissions. An agent with
-  shell access can do anything you can do. Keep `allowShell` off if you don't trust the model you picked.
+- **No sandbox.** The file tools and (when enabled) the shell run with your user's permissions. An
+  agent with shell access can do anything you can do.
+- **Shell is off by default.** Two switches must both be on: `allowShell` in Settings, and
+  `"allowShell": true` on that bot in `bots.json`. Coder, Fixer and Analyst ship with it; the rest do not.
+- **Localhost only.** The server binds to `127.0.0.1`. There is no login and no auth. `HOST=0.0.0.0`
+  exists for people who really want LAN access, and it prints a warning, but don't do it on a network
+  you don't control.
 - **You pay your provider, not us.** Gangstars Bot has no billing, no proxy, no account. Free tiers exist,
   and local models cost nothing, but the rate limits are the provider's.
-- **Localhost only.** There is no login and no auth. Don't put it on the public internet.
 - **Small memory.** One conversation, saved to a JSON file. No vector store, no RAG, no multi-user.
 - **CLI mode has no tool loop.** The CLI does its own work; Gangstars Bot just sends the prompt and shows the output.
 - **It can be wrong.** The model decides which tool to call. Read what it did before you trust the result.
