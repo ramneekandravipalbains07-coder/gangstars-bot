@@ -47,23 +47,55 @@ let cfg = loadConfig();
 
 // ---------------------------------------------------------------- conversation
 
-const SYSTEM_PROMPT = () => [
-  'You are Gangstars Bot, a small self-hosted AI agent running on the user\'s own computer.',
-  `Your workspace folder is: ${WORKSPACE}`,
-  'All file tools (read_file, write_file, list_dir) are locked inside that folder.',
-  'You can also run shell commands there (run_shell) and fetch web pages (fetch_url).',
-  '',
-  'Rules:',
-  '- Use a tool when the task needs a real file, real command output or a real page. Do not guess what a file or page says.',
-  '- Do not claim you did something unless a tool result shows it happened.',
-  '- If a tool fails, say what failed in one line and try a different approach once.',
-  '- Answer in the user\'s language (Hindi, Hinglish or English). Be brief and concrete.',
-].join('\n');
+// ---------------------------------------------------------------- bots
+
+const BOTS_PATH = path.join(ROOT, 'bots.json');
+const ALL_TOOLS = ['list_dir', 'read_file', 'write_file', 'run_shell', 'fetch_url'];
+
+const FALLBACK_BOTS = [{
+  id: 'general',
+  name: 'Assistant',
+  role: 'General helper',
+  blurb: 'Files, shell aur web - sab kuch.',
+  icon: 'pulse',
+  allowShell: true,
+  tools: ALL_TOOLS,
+  systemPrompt: 'You are a small self-hosted AI agent running on the user\'s own computer.',
+}];
+
+let BOTS = FALLBACK_BOTS;
+try {
+  const data = JSON.parse(fs.readFileSync(BOTS_PATH, 'utf8'));
+  if (Array.isArray(data.bots) && data.bots.length) BOTS = data.bots;
+} catch { /* bots.json missing: use the fallback */ }
+
+const getBot = (id) => BOTS.find((b) => b.id === id) || BOTS[0];
+
+const allowedTools = (bot) => (Array.isArray(bot.tools) && bot.tools.length ? bot.tools : ALL_TOOLS);
+const toolsForBot = () => TOOLS.filter((t) => allowedTools(getBot(currentBot)).includes(t.function.name));
+
+function botSystemPrompt(bot) {
+  return [
+    `You are ${bot.name}${bot.role ? ` - ${bot.role}` : ''}, a bot inside Gangstars Bot, a small self-hosted AI agent running on the user's own computer.`,
+    `Your workspace folder is: ${WORKSPACE}`,
+    'All file tools are locked inside that folder.',
+    `You can use these tools: ${allowedTools(bot).join(', ')}.`,
+    '',
+    bot.systemPrompt || '',
+    '',
+    'Rules:',
+    '- Use a tool when the task needs a real file, real command output or a real page. Do not guess what a file or page says.',
+    '- Do not claim you did something unless a tool result shows it happened.',
+    '- If a tool fails, say what failed in one line and try a different approach once.',
+    "- Answer in the user's language (Hindi, Hinglish or English). Be brief and concrete.",
+  ].join('\n');
+}
 
 fs.mkdirSync(SESS_DIR, { recursive: true });
 
 let messages = [];
 let currentId = '';
+let currentBot = BOTS[0].id;
 
 const sessionFile = (id) => path.join(SESS_DIR, `${id}.json`);
 const freshId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -78,6 +110,7 @@ function listSessions() {
       out.push({
         id: name.replace(/\.json$/, ''),
         title: firstUser ? String(firstUser.content).replace(/\s+/g, ' ').slice(0, 64) : 'New chat',
+        botId: data.botId || BOTS[0].id,
         updatedAt: data.updatedAt || 0,
       });
     } catch { /* skip broken file */ }
@@ -87,17 +120,24 @@ function listSessions() {
 
 function saveSession() {
   const id = currentId;
-  const payload = JSON.stringify({ id, updatedAt: Date.now(), messages });
+  const payload = JSON.stringify({ id, botId: currentBot, updatedAt: Date.now(), messages });
   fsp.writeFile(sessionFile(id), payload).catch(() => {});
 }
 
-function openSession(id) {
+function openSession(id, botId) {
   currentId = id || freshId();
   let loaded = null;
   try { loaded = JSON.parse(fs.readFileSync(sessionFile(currentId), 'utf8')); } catch { /* new session */ }
-  messages = loaded && Array.isArray(loaded.messages) && loaded.messages.length
-    ? loaded.messages
-    : [{ role: 'system', content: SYSTEM_PROMPT() }];
+  const bot = getBot(botId || (loaded && loaded.botId) || currentBot);
+  currentBot = bot.id;
+  if (loaded && Array.isArray(loaded.messages) && loaded.messages.length) {
+    messages = loaded.messages;
+    const sys = messages.find((m) => m.role === 'system');
+    if (sys) sys.content = botSystemPrompt(bot);
+    else messages.unshift({ role: 'system', content: botSystemPrompt(bot) });
+  } else {
+    messages = [{ role: 'system', content: botSystemPrompt(bot) }];
+  }
   saveSession();
 }
 
@@ -217,6 +257,10 @@ const TOOLS = [
 ];
 
 async function callTool(name, args) {
+  const bot = getBot(currentBot);
+  if (!allowedTools(bot).includes(name)) {
+    return `${bot.name} is not allowed to use ${name}.`;
+  }
   switch (name) {
     case 'list_dir': {
       const dir = safePath(args.path || '.');
@@ -248,6 +292,7 @@ async function callTool(name, args) {
 
     case 'run_shell': {
       if (!cfg.allowShell) return 'Shell is turned off in settings. Ask the user to enable it.';
+      if (bot.allowShell === false) return `${bot.name} does not have shell access.`;
       const r = await run(String(args.command || ''));
       const out = [r.stdout && `stdout:\n${clip(r.stdout, 6000)}`, r.stderr && `stderr:\n${clip(r.stderr, 3000)}`]
         .filter(Boolean).join('\n\n');
@@ -315,7 +360,7 @@ async function callOpenAI(emit, signal) {
       messages,
       stream: true,
       temperature: 0.4,
-      tools: TOOLS,
+      tools: toolsForBot(),
       tool_choice: 'auto',
     }),
     signal,
@@ -399,7 +444,7 @@ async function callAnthropic(emit, signal) {
       max_tokens: 4096,
       system: converted.system,
       messages: converted.messages,
-      tools: TOOLS.map((t) => ({
+      tools: toolsForBot().map((t) => ({
         name: t.function.name,
         description: t.function.description,
         input_schema: t.function.parameters,
@@ -483,7 +528,7 @@ async function callGemini(emit, signal) {
     body: JSON.stringify({
       system_instruction: converted.system ? { parts: [{ text: converted.system }] } : undefined,
       contents: converted.contents,
-      tools: [{ functionDeclarations: TOOLS.map((t) => t.function) }],
+      tools: [{ functionDeclarations: toolsForBot().map((t) => t.function) }],
     }),
     signal,
   });
@@ -652,6 +697,7 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/config' && req.method === 'GET') {
       return json(res, 200, {
+        botId: currentBot,
         provider: cfg.provider,
         baseUrl: cfg.baseUrl,
         model: cfg.model,
@@ -693,13 +739,24 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (url.pathname === '/api/bots' && req.method === 'GET') {
+      return json(res, 200, {
+        current: currentBot,
+        bots: BOTS.map((b) => ({
+          id: b.id, name: b.name, role: b.role, blurb: b.blurb, icon: b.icon,
+          allowShell: b.allowShell !== false, tools: allowedTools(b),
+        })),
+      });
+    }
+
     if (url.pathname === '/api/sessions' && req.method === 'GET') {
-      return json(res, 200, { current: currentId, sessions: listSessions() });
+      return json(res, 200, { current: currentId, botId: currentBot, sessions: listSessions() });
     }
 
     if (url.pathname === '/api/sessions/new' && req.method === 'POST') {
-      openSession(freshId());
-      return json(res, 200, { id: currentId });
+      const payload = JSON.parse(await readBody(req) || '{}');
+      openSession(freshId(), payload.botId);
+      return json(res, 200, { id: currentId, botId: currentBot });
     }
 
     if (url.pathname === '/api/sessions/select' && req.method === 'POST') {
