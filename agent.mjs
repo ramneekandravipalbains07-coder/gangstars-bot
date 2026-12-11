@@ -32,7 +32,7 @@ const DEFAULTS = {
   model: process.env.GANGSTARS_MODEL || 'llama-3.3-70b-versatile',
   apiKey: process.env.GANGSTARS_API_KEY || '',
   cliCommand: process.env.GANGSTARS_CLI || 'claude -p {prompt}',
-  allowShell: true,
+  allowShell: false,  // opt-in: shell is off until the user turns it on
   maxSteps: 12,
   port: Number(process.env.PORT || 7777),
 };
@@ -44,6 +44,10 @@ function loadConfig() {
 }
 
 let cfg = loadConfig();
+
+// Bind to loopback only unless the user explicitly asks for more.
+const HOST = process.env.HOST || '127.0.0.1';
+const isLoopback = (h) => h === '127.0.0.1' || h === 'localhost' || h === '::1';
 
 // ---------------------------------------------------------------- conversation
 
@@ -71,7 +75,11 @@ try {
 
 const getBot = (id) => BOTS.find((b) => b.id === id) || BOTS[0];
 
-const allowedTools = (bot) => (Array.isArray(bot.tools) && bot.tools.length ? bot.tools : ALL_TOOLS);
+function allowedTools(bot) {
+  const list = Array.isArray(bot.tools) && bot.tools.length ? bot.tools : ALL_TOOLS;
+  const shellOk = cfg.allowShell === true && bot.allowShell === true;
+  return list.filter((t) => t !== 'run_shell' || shellOk);
+}
 const toolsForBot = () => TOOLS.filter((t) => allowedTools(getBot(currentBot)).includes(t.function.name));
 
 function botSystemPrompt(bot) {
@@ -259,6 +267,9 @@ const TOOLS = [
 async function callTool(name, args) {
   const bot = getBot(currentBot);
   if (!allowedTools(bot).includes(name)) {
+    if (name === 'run_shell') {
+      return `${bot.name} does not have shell access. Shell is off by default: enable it in Settings and make sure this bot has "allowShell": true in bots.json.`;
+    }
     return `${bot.name} is not allowed to use ${name}.`;
   }
   switch (name) {
@@ -291,8 +302,6 @@ async function callTool(name, args) {
     }
 
     case 'run_shell': {
-      if (!cfg.allowShell) return 'Shell is turned off in settings. Ask the user to enable it.';
-      if (bot.allowShell === false) return `${bot.name} does not have shell access.`;
       const r = await run(String(args.command || ''));
       const out = [r.stdout && `stdout:\n${clip(r.stdout, 6000)}`, r.stderr && `stderr:\n${clip(r.stderr, 3000)}`]
         .filter(Boolean).join('\n\n');
@@ -812,12 +821,19 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(cfg.port, () => {
+server.listen(cfg.port, HOST, () => {
   console.log('');
   console.log('  gangstars  -  apna agent, apni key, zero bill');
-  console.log(`  open     http://localhost:${cfg.port}`);
+  console.log(`  open     http://${isLoopback(HOST) ? 'localhost' : HOST}:${cfg.port}`);
+  console.log(`  bind     ${HOST}${isLoopback(HOST) ? '  (local only)' : '  (reachable from your network)'}`);
   console.log(`  workspace ${WORKSPACE}`);
   console.log(`  model    ${cfg.model}  (${cfg.baseUrl})`);
+  console.log(`  shell    ${cfg.allowShell ? 'on (unsandboxed, runs as your user)' : 'off - enable in Settings if you need it'}`);
   if (!cfg.apiKey) console.log('  no API key yet - open Settings in the page and paste one.');
+  if (!isLoopback(HOST)) {
+    console.log('');
+    console.log('  WARNING: bound to ' + HOST + ' - there is no login or auth, so anyone who can');
+    console.log('  reach this port can use your agent and its tools. Use HOST=127.0.0.1 for local only.');
+  }
   console.log('');
 });
