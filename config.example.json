@@ -4,5 +4,5 @@
   "model": "llama-3.3-70b-versatile",
   "apiKey": "paste-your-key-here",
   "cliCommand": "claude -p {prompt}",
-  "allowShell": true
+  "allowShell": false
 }
