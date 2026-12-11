@@ -97,8 +97,10 @@ node agent.mjs</pre>
     <p>Terminal me ye dikhega:</p>
     <pre>gangstars  -  apna agent, apni key, zero bill
 open      http://localhost:7777
+bind      127.0.0.1  (local only)
 workspace ./workspace
 model     llama-3.3-70b-versatile  (https://api.groq.com/openai/v1)
+shell     off - enable in Settings if you need it
 no API key yet - open Settings in the page and paste one.</pre>
     <p>Browser me <b>http://localhost:7777</b> kholo. Agar port busy hai to <code>PORT=8080 node agent.mjs</code> chalao (Windows PowerShell: <code>$env:PORT=8080; node agent.mjs</code>).</p>
   </div>
@@ -160,9 +162,19 @@ no API key yet - open Settings in the page and paste one.</pre>
       <li><b>401 / unauthorized</b> - key galat ya expire. Settings me dobara paste karo.</li>
       <li><b>404 model not found</b> - model ka naam provider ke aaj ke naam se match nahi kar raha. Dashboard se copy karo.</li>
       <li><b>Model tool call nahi kar raha</b> - chhote ya free models kabhi tools skip karte hain. Bada model try karo.</li>
-      <li><b>Shell off hai</b> - Settings me "Shell commands allow karo" tick karo, aur bot ka shell permission bhi hona chahiye.</li>
+      <li><b>Shell off hai</b> - default me shell band hai. Settings me "Shell commands allow karo" tick karo, aur us bot ke liye <code>bots.json</code> me <code>"allowShell": true</code> hona chahiye (Coder, Fixer, Analyst ke paas hai).</li>
       <li><b>Port 7777 busy</b> - <code>PORT=8080 node agent.mjs</code>.</li>
       <li><b>Path blocked</b> - tools sirf <code>workspace/</code> ke andar chalte hain. <code>../</code> se bahar jaane ki koshish block hoti hai.</li>
+    </ul>
+  </div>
+
+  <div class="step">
+    <span class="num">NOTE</span>
+    <h2>Security - seedhi baat</h2>
+    <ul>
+      <li>Server sirf <b>127.0.0.1</b> pe bind hota hai. Koi login ya auth nahi hai, to ise internet pe expose mat karo.</li>
+      <li>File tools tumhare user permissions se chalte hain - koi sandbox nahi.</li>
+      <li>Shell <b>default me off</b> hai. Do switch: Settings ka toggle, aur us bot ka <code>allowShell</code>.</li>
     </ul>
   </div>
 
