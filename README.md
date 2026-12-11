@@ -91,8 +91,7 @@ Chats live in `workspace/.sessions/`. Delete a file there to forget one chat, or
 ```
 agent.mjs      the whole backend: HTTP server, providers, tools, agent loop
 ui.html        the chat UI (one file, no build step)
-index.html     the landing page served by GitHub Pages
-preview.png    screenshot used on the landing page
+index.html     the landing page served by GitHub Pages (screenshot inlined)
 config.example.json
 ```
 
